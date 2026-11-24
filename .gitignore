@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# IDE
+.idea/
+.vscode/
+
+# Python caches
+.cache/
+.huggingface/
+
+# AI models
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Data and generated artifacts
+data/raw/
+data/processed/
+data/annotations/
+datasets/
+models/
+*.parquet
+
+# Qdrant storage
+qdrant_storage/
+
+# Logs and temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+data/archive/
