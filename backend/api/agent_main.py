@@ -1,8 +1,11 @@
 
 """
-MAINTiDOC — FastAPI integration for the LangGraph agent.
+MAINTiDOC — FastAPI Agent and Indexed Image Delivery
 
-Preserves the existing API and adds POST /agent/ask.
+Endpoints:
+    POST /agent/ask
+    GET  /agent/health
+    GET  /agent/images/{image_id}
 
 Run:
     poetry run uvicorn backend.api.agent_main:app \
@@ -10,11 +13,19 @@ Run:
 """
 
 import logging
+import os
+import re
+
+from pathlib import Path
 from threading import Lock
 from typing import Any, Literal
 
+import psycopg
+
 from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+
 from pydantic import BaseModel, Field
 
 from backend.api.main import app
@@ -27,10 +38,30 @@ from backend.agents.maintenance_agent import MaintenanceAgent
 
 logger = logging.getLogger("maintidoc.agent_api")
 
+BASE_DIR = Path(__file__).resolve().parents[2]
+
+IMAGE_ROOT = (
+    BASE_DIR / "data" / "processed" / "pdf_images"
+).resolve()
+
+IMAGE_TABLE = "maintidoc_pdf_images"
+
+ALLOWED_IMAGE_EXTENSIONS = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
+
+IMAGE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,200}$")
+
 _agent = None
 _agent_lock = Lock()
 
-router = APIRouter(prefix="/agent", tags=["Agentic RAG"])
+router = APIRouter(
+    prefix="/agent",
+    tags=["Agentic RAG"],
+)
 
 
 # ============================================================
@@ -42,7 +73,6 @@ class AgentAskRequest(BaseModel):
         ...,
         min_length=3,
         max_length=2000,
-        description="Industrial maintenance question",
     )
 
 
@@ -51,10 +81,15 @@ class AgentSource(BaseModel):
     type: Literal["text", "image"]
     file_name: str
     page: str
+
     score: float | None = None
     knowledge_source: str | None = None
     record_id: str | None = None
     verification_status: str | None = None
+
+    # Image-specific fields.
+    image_id: str | None = None
+    image_url: str | None = None
 
 
 class AgentAskResponse(BaseModel):
@@ -63,103 +98,121 @@ class AgentAskResponse(BaseModel):
     route: str | None
     answer: str
     citation_validated: bool
-    citation_errors: list[str] = Field(default_factory=list)
-    sources: list[AgentSource] = Field(default_factory=list)
+    citation_errors: list[str] = Field(
+        default_factory=list
+    )
+    sources: list[AgentSource] = Field(
+        default_factory=list
+    )
 
 
 # ============================================================
-# LAZY AGENT INITIALIZATION
+# DATABASE CONNECTION
+# ============================================================
+
+def get_database_connection():
+
+    password = os.getenv("MAINTIDOC_PG_PASSWORD")
+
+    if not password:
+        raise RuntimeError(
+            "MAINTIDOC_PG_PASSWORD is not configured."
+        )
+
+    return psycopg.connect(
+        dbname=os.getenv(
+            "MAINTIDOC_PG_DB", "maintidoc"
+        ),
+        user=os.getenv(
+            "MAINTIDOC_PG_USER", "maintidoc"
+        ),
+        password=password,
+        host=os.getenv(
+            "MAINTIDOC_PG_HOST", "127.0.0.1"
+        ),
+        port=int(os.getenv(
+            "MAINTIDOC_PG_PORT", "5433"
+        )),
+        connect_timeout=10,
+    )
+
+
+# ============================================================
+# AGENT INITIALIZATION
 # ============================================================
 
 def get_agent() -> MaintenanceAgent:
-    """
-    Load the agent only when first needed.
-
-    Initialization and inference are serialized by the
-    same lock to avoid duplicate model loading and
-    overlapping GPU-heavy requests.
-    """
 
     global _agent
 
     if _agent is None:
-        logger.info("Loading MAINTiDOC LangGraph agent...")
+
+        logger.info("Initializing MAINTiDOC agent...")
+
         _agent = MaintenanceAgent()
+
         logger.info("MAINTiDOC agent initialized.")
 
     return _agent
 
 
 def process_agent_question(
-    question: str,
+    question: str
 ) -> dict[str, Any]:
-    """
-    Synchronous inference executed from a thread pool.
 
-    One request runs at a time to reduce GPU memory
-    pressure on the GTX 1650 Ti.
-    """
-
+    # Prevent overlapping GPU-heavy inference.
     with _agent_lock:
+
         agent = get_agent()
+
         return agent.ask(question)
 
 
 # ============================================================
-# ROUTES
+# PREPARE API SOURCES
 # ============================================================
 
-@router.post(
-    "/ask",
-    response_model=AgentAskResponse,
-    summary="Ask the multimodal LangGraph maintenance agent",
-)
-async def ask_agent(
-    request: AgentAskRequest,
-):
-    question = request.question.strip()
-
-    if len(question) < 3:
-        raise HTTPException(
-            status_code=422,
-            detail="Question must contain at least 3 characters.",
-        )
-
-    try:
-        result = await run_in_threadpool(
-            process_agent_question,
-            question,
-        )
-
-    except Exception:
-        logger.exception("MAINTiDOC agent request failed.")
-
-        raise HTTPException(
-            status_code=503,
-            detail=(
-                "The maintenance agent is unavailable. "
-                "Verify Ollama, PostgreSQL and the local models."
-            ),
-        )
-
-    validated = bool(
-        result.get("citation_validated", False)
-    )
+def prepare_api_sources(raw_sources):
 
     sources = []
 
-    for source in result.get("sources", []):
-        if source.get("type") not in {"text", "image"}:
+    for source in raw_sources:
+
+        source_type = source.get("type")
+
+        if source_type not in ("text", "image"):
             continue
+
+        image_id = None
+        image_url = None
+
+        if source_type == "image":
+
+            image_path = source.get("image_path")
+
+            if image_path:
+
+                # The filename stem is the indexed image ID.
+                # The image endpoint independently verifies
+                # this ID against PostgreSQL.
+                candidate_id = Path(image_path).stem
+
+                if IMAGE_ID_PATTERN.fullmatch(candidate_id):
+                    image_id = candidate_id
+                    image_url = (
+                        f"/agent/images/{image_id}"
+                    )
 
         sources.append(
             AgentSource(
                 id=str(source.get("id", "")),
-                type=source["type"],
+                type=source_type,
                 file_name=str(
                     source.get("file_name", "Unknown")
                 ),
-                page=str(source.get("page", "?")),
+                page=str(
+                    source.get("page", "?")
+                ),
                 score=source.get("score"),
                 knowledge_source=source.get(
                     "knowledge_source"
@@ -168,8 +221,57 @@ async def ask_agent(
                 verification_status=source.get(
                     "verification_status"
                 ),
+                image_id=image_id,
+                image_url=image_url,
             )
         )
+
+    return sources
+
+
+# ============================================================
+# ASK AGENT
+# ============================================================
+
+@router.post(
+    "/ask",
+    response_model=AgentAskResponse,
+    summary="Ask the multimodal maintenance agent",
+)
+async def ask_agent(
+    request: AgentAskRequest,
+):
+
+    question = request.question.strip()
+
+    if len(question) < 3:
+        raise HTTPException(
+            status_code=422,
+            detail="Question must contain 3 or more characters.",
+        )
+
+    try:
+
+        result = await run_in_threadpool(
+            process_agent_question,
+            question,
+        )
+
+    except Exception:
+
+        logger.exception("Agent request failed.")
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Maintenance agent unavailable. "
+                "Check Ollama and PostgreSQL."
+            ),
+        )
+
+    validated = bool(
+        result.get("citation_validated", False)
+    )
 
     return AgentAskResponse(
         question=question,
@@ -184,19 +286,143 @@ async def ask_agent(
         citation_errors=result.get(
             "citation_errors", []
         ),
-        sources=sources,
+        sources=prepare_api_sources(
+            result.get("sources", [])
+        ),
     )
 
 
+# ============================================================
+# IMAGE RETRIEVAL
+# ============================================================
+
+def resolve_indexed_image(image_id: str):
+    """
+    Retrieve the image path using its database ID.
+
+    Security:
+    - Reject malformed IDs.
+    - Only fetch paths from our image index.
+    - Ensure paths remain inside IMAGE_ROOT.
+    - Check image extension and filename identity.
+    """
+
+    if not IMAGE_ID_PATTERN.fullmatch(image_id):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid image identifier.",
+        )
+
+    try:
+
+        with get_database_connection() as conn:
+
+            with conn.cursor() as cursor:
+
+                cursor.execute(
+                    f"""
+                    SELECT image_path
+                    FROM {IMAGE_TABLE}
+                    WHERE image_id = %s
+                    LIMIT 1;
+                    """,
+                    (image_id,),
+                )
+
+                row = cursor.fetchone()
+
+    except psycopg.Error:
+
+        logger.exception("Image database lookup failed.")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Image database unavailable.",
+        )
+
+    if not row:
+        raise HTTPException(
+            status_code=404,
+            detail="Indexed image not found.",
+        )
+
+    image_path = Path(row[0]).resolve()
+
+    if not image_path.is_relative_to(IMAGE_ROOT):
+        logger.error(
+            "Image path outside permitted directory."
+        )
+
+        raise HTTPException(
+            status_code=403,
+            detail="Image access denied.",
+        )
+
+    if image_path.stem != image_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Image identifier mismatch.",
+        )
+
+    media_type = ALLOWED_IMAGE_EXTENSIONS.get(
+        image_path.suffix.lower()
+    )
+
+    if not media_type:
+        raise HTTPException(
+            status_code=415,
+            detail="Unsupported image type.",
+        )
+
+    if not image_path.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Indexed image file is missing.",
+        )
+
+    return image_path, media_type
+
+
+@router.get(
+    "/images/{image_id}",
+    summary="Display an indexed manufacturer PDF image",
+)
+async def get_indexed_image(image_id: str):
+
+    image_path, media_type = await run_in_threadpool(
+        resolve_indexed_image,
+        image_id,
+    )
+
+    return FileResponse(
+        path=str(image_path),
+        media_type=media_type,
+        headers={
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+# ============================================================
+# HEALTH
+# ============================================================
+
 @router.get(
     "/health",
-    summary="Check agent initialization state",
+    summary="Agent initialization status",
 )
 async def agent_health():
+
     return {
-        "status": "ready" if _agent is not None else "not_loaded",
+        "status": (
+            "ready"
+            if _agent is not None
+            else "not_loaded"
+        ),
         "agent_initialized": _agent is not None,
         "agent_type": "LangGraph",
+        "image_delivery": "enabled",
         "retrieval": [
             "verified_troubleshooting",
             "pgvector_pdf",
@@ -206,7 +432,7 @@ async def agent_health():
 
 
 # ============================================================
-# REGISTER AGENT ROUTES ON EXISTING APPLICATION
+# REGISTER ROUTES
 # ============================================================
 
 app.include_router(router)

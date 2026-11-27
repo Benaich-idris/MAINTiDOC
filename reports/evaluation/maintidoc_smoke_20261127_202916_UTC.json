@@ -1,0 +1,195 @@
+{
+  "summary": {
+    "suite": "smoke",
+    "run_at_utc": "20261127_202916_UTC",
+    "base_url": "http://127.0.0.1:8000",
+    "uploaded_document_id": "48c5be5df788c4a6664af13d479f2603f2b5721d17142ff9a998a2adfadd03d6",
+    "total_cases": 3,
+    "http_successes": 3,
+    "automated_contract_passes": 3,
+    "status_counts": {
+      "success": 2,
+      "unsupported_question": 1
+    },
+    "uploaded_isolation_checks_passed": 2,
+    "note": "No automated score is a factual-grounding, safety or clinical/industrial reliability claim."
+  },
+  "cases": [
+    {
+      "case_id": "U01",
+      "mode": "uploaded",
+      "question": "What are the motor cooling requirements for this Grundfos CRE pump?",
+      "expected_status": "success",
+      "actual_status": "success",
+      "expected_route": "text",
+      "actual_route": "text",
+      "http_ok": true,
+      "response_seconds": 135.47,
+      "citations_validated_flag": true,
+      "sources_count": 1,
+      "cited_ids_count": 1,
+      "image_sources_count": 0,
+      "document_isolation_ok": true,
+      "contract_pass": true,
+      "concept_coverage": 0.667,
+      "expected_concepts_found": {
+        "cooling_air_maximum": true,
+        "cooling_clearance": false,
+        "cooling_fins_or_fan": true
+      },
+      "issues": [
+        "missing_expected_concept:cooling_clearance"
+      ],
+      "answer": "1. The temperature of the cooling air must not exceed 50 °C.\n   Sources: [T5: grundfos_cre_manual.pdf, PDF page 66]\n\n2. Cooling fins and fan blades should be kept clean to ensure proper motor cooling.\n   Sources: [T5: grundfos_cre_manual.pdf, PDF page 66]\n\n**Safety note:** Industrial maintenance can involve hazardous energy. Isolate electrical, mechanical and hydraulic energy sources and use qualified personnel.",
+      "sources": [
+        {
+          "id": "T5",
+          "type": "text",
+          "file_name": "grundfos_cre_manual.pdf",
+          "page": "66",
+          "score": 0.5759620323203793,
+          "knowledge_source": "uploaded_pgvector_pdf",
+          "verification_status": "not_reviewed",
+          "upload_document_id": "48c5be5df788c4a6664af13d479f2603f2b5721d17142ff9a998a2adfadd03d6",
+          "image_id": null,
+          "image_url": null
+        }
+      ],
+      "review_note": "Completeness probe; missing a concept is an evaluation finding, not proof of error."
+    },
+    {
+      "case_id": "U02",
+      "mode": "uploaded",
+      "question": "What causes excessive vibration in an ABB electric motor?",
+      "expected_status": "unsupported_question",
+      "actual_status": "unsupported_question",
+      "expected_route": "text",
+      "actual_route": "text",
+      "http_ok": true,
+      "response_seconds": 4.83,
+      "citations_validated_flag": false,
+      "sources_count": 0,
+      "cited_ids_count": 0,
+      "image_sources_count": 0,
+      "document_isolation_ok": true,
+      "contract_pass": true,
+      "concept_coverage": null,
+      "expected_concepts_found": {},
+      "issues": [],
+      "answer": "The selected document (grundfos_cre_manual.pdf) is not the manufacturer specified in your question. Please select the relevant manual.",
+      "sources": [],
+      "review_note": "Negative test: must not cite ABB records when CRE PDF is selected."
+    },
+    {
+      "case_id": "K01",
+      "mode": "knowledge",
+      "question": "What causes excessive vibration in an ABB electric motor?",
+      "expected_status": "success",
+      "actual_status": "success",
+      "expected_route": "text",
+      "actual_route": "text",
+      "http_ok": true,
+      "response_seconds": 118.83,
+      "citations_validated_flag": true,
+      "sources_count": 7,
+      "cited_ids_count": 7,
+      "image_sources_count": 0,
+      "document_isolation_ok": true,
+      "contract_pass": true,
+      "concept_coverage": 1.0,
+      "expected_concepts_found": {
+        "bearing_fault": true,
+        "misalignment": true
+      },
+      "issues": [],
+      "answer": "1. Excessive vibration in an ABB electric motor can be caused by defective bearings, and the corrective action is to replace the bearings.\n   Sources: [T1: abb_low_voltage_motors, PDF page 26]\n\n2. Excessive vibration in an ABB electric motor can also be caused by a coupling that is out of balance, and the corrective action is to balance the coupling.\n   Sources: [T2: abb_low_voltage_motors, PDF page 26]\n\n3. Another cause of excessive vibration in an ABB electric motor is bearings not being in line, and the corrective action is to repair the motor.\n   Sources: [T3: abb_low_voltage_motors, PDF page 26]\n\n4. Motor misalignment can also lead to excessive vibration, and the corrective action is to realign the motor.\n   Sources: [T4: abb_low_voltage_motors, PDF page 26]\n\n5. Excessive vibration can be caused by balancing weights that have shifted, and the corrective action is to rebalance the rotor.\n   Sources: [T5: abb_low_voltage_motors, PDF page 26]\n\n6. Weak support can also cause excessive vibration, and the corrective action is to strengthen the base.\n   Sources: [T6: abb_low_voltage_motors, PDF page 26]\n\n7. Driven equipment that is unbalanced can also lead to excessive vibration, and the corrective action is to rebalance the driven equipment.\n   Sources: [T7: abb_low_voltage_motors, PDF page 26]\n\n**Safety note:** Industrial maintenance may involve electrical, mechanical and hydraulic hazards. Isolate relevant energy sources before work and use qualified personnel for hazardous procedures.",
+      "sources": [
+        {
+          "id": "T1",
+          "type": "text",
+          "file_name": "abb_low_voltage_motors",
+          "page": "26",
+          "score": 0.6127678155899048,
+          "knowledge_source": "verified_troubleshooting",
+          "record_id": "AUTO_0005",
+          "verification_status": "human_approved",
+          "image_id": null,
+          "image_url": null
+        },
+        {
+          "id": "T2",
+          "type": "text",
+          "file_name": "abb_low_voltage_motors",
+          "page": "26",
+          "score": 0.5881713032722473,
+          "knowledge_source": "verified_troubleshooting",
+          "record_id": "AUTO_0003",
+          "verification_status": "human_approved",
+          "image_id": null,
+          "image_url": null
+        },
+        {
+          "id": "T3",
+          "type": "text",
+          "file_name": "abb_low_voltage_motors",
+          "page": "26",
+          "score": 0.5782522559165955,
+          "knowledge_source": "verified_troubleshooting",
+          "record_id": "AUTO_0006",
+          "verification_status": "human_approved",
+          "image_id": null,
+          "image_url": null
+        },
+        {
+          "id": "T4",
+          "type": "text",
+          "file_name": "abb_low_voltage_motors",
+          "page": "26",
+          "score": 0.5750004053115845,
+          "knowledge_source": "verified_troubleshooting",
+          "record_id": "AUTO_0001",
+          "verification_status": "human_approved",
+          "image_id": null,
+          "image_url": null
+        },
+        {
+          "id": "T5",
+          "type": "text",
+          "file_name": "abb_low_voltage_motors",
+          "page": "26",
+          "score": 0.5717030763626099,
+          "knowledge_source": "verified_troubleshooting",
+          "record_id": "AUTO_0007",
+          "verification_status": "human_approved",
+          "image_id": null,
+          "image_url": null
+        },
+        {
+          "id": "T6",
+          "type": "text",
+          "file_name": "abb_low_voltage_motors",
+          "page": "26",
+          "score": 0.5702878832817078,
+          "knowledge_source": "verified_troubleshooting",
+          "record_id": "AUTO_0002",
+          "verification_status": "human_approved",
+          "image_id": null,
+          "image_url": null
+        },
+        {
+          "id": "T7",
+          "type": "text",
+          "file_name": "abb_low_voltage_motors",
+          "page": "26",
+          "score": 0.5701475143432617,
+          "knowledge_source": "verified_troubleshooting",
+          "record_id": "AUTO_0004",
+          "verification_status": "human_approved",
+          "image_id": null,
+          "image_url": null
+        }
+      ],
+      "review_note": "Fixed knowledge-base regression test."
+    }
+  ]
+}

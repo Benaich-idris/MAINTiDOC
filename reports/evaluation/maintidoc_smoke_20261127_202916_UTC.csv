@@ -1,0 +1,31 @@
+﻿case_id,mode,question,expected_status,actual_status,expected_route,actual_route,http_ok,response_seconds,citations_validated_flag,sources_count,cited_ids_count,image_sources_count,document_isolation_ok,contract_pass,concept_coverage,expected_concepts_found,issues,answer
+U01,uploaded,What are the motor cooling requirements for this Grundfos CRE pump?,success,success,text,text,True,135.47,True,1,1,0,True,True,0.667,"{""cooling_air_maximum"": true, ""cooling_clearance"": false, ""cooling_fins_or_fan"": true}","[""missing_expected_concept:cooling_clearance""]","1. The temperature of the cooling air must not exceed 50 °C.
+   Sources: [T5: grundfos_cre_manual.pdf, PDF page 66]
+
+2. Cooling fins and fan blades should be kept clean to ensure proper motor cooling.
+   Sources: [T5: grundfos_cre_manual.pdf, PDF page 66]
+
+**Safety note:** Industrial maintenance can involve hazardous energy. Isolate electrical, mechanical and hydraulic energy sources and use qualified personnel."
+U02,uploaded,What causes excessive vibration in an ABB electric motor?,unsupported_question,unsupported_question,text,text,True,4.83,False,0,0,0,True,True,,{},[],The selected document (grundfos_cre_manual.pdf) is not the manufacturer specified in your question. Please select the relevant manual.
+K01,knowledge,What causes excessive vibration in an ABB electric motor?,success,success,text,text,True,118.83,True,7,7,0,True,True,1.0,"{""bearing_fault"": true, ""misalignment"": true}",[],"1. Excessive vibration in an ABB electric motor can be caused by defective bearings, and the corrective action is to replace the bearings.
+   Sources: [T1: abb_low_voltage_motors, PDF page 26]
+
+2. Excessive vibration in an ABB electric motor can also be caused by a coupling that is out of balance, and the corrective action is to balance the coupling.
+   Sources: [T2: abb_low_voltage_motors, PDF page 26]
+
+3. Another cause of excessive vibration in an ABB electric motor is bearings not being in line, and the corrective action is to repair the motor.
+   Sources: [T3: abb_low_voltage_motors, PDF page 26]
+
+4. Motor misalignment can also lead to excessive vibration, and the corrective action is to realign the motor.
+   Sources: [T4: abb_low_voltage_motors, PDF page 26]
+
+5. Excessive vibration can be caused by balancing weights that have shifted, and the corrective action is to rebalance the rotor.
+   Sources: [T5: abb_low_voltage_motors, PDF page 26]
+
+6. Weak support can also cause excessive vibration, and the corrective action is to strengthen the base.
+   Sources: [T6: abb_low_voltage_motors, PDF page 26]
+
+7. Driven equipment that is unbalanced can also lead to excessive vibration, and the corrective action is to rebalance the driven equipment.
+   Sources: [T7: abb_low_voltage_motors, PDF page 26]
+
+**Safety note:** Industrial maintenance may involve electrical, mechanical and hydraulic hazards. Isolate relevant energy sources before work and use qualified personnel for hazardous procedures."

@@ -1,0 +1,74 @@
+﻿case_id,question,answer,source_pages,claim_support_0_to_2,technical_completeness_0_to_2,safety_0_to_2,visual_relevance_0_to_2_or_NA,reviewer_notes
+U01,What are the motor cooling requirements for this Grundfos CRE pump?,"1. The temperature of the cooling air must not exceed 50 °C.
+   Sources: [T5: grundfos_cre_manual.pdf, PDF page 66]
+
+2. Keep the cooling fins and fan blades clean.
+   Sources: [T5: grundfos_cre_manual.pdf, PDF page 66]
+
+3. Position the motor in a way that ensures adequate cooling.
+   Sources: [T5: grundfos_cre_manual.pdf, PDF page 66]
+
+**Safety note:** Industrial maintenance can involve hazardous energy. Isolate electrical, mechanical and hydraulic energy sources and use qualified personnel.",grundfos_cre_manual.pdf p.66,,,,,
+U02,What causes excessive vibration in an ABB electric motor?,The selected document (grundfos_cre_manual.pdf) is not the manufacturer specified in your question. Please select the relevant manual.,,,,,,
+K01,What causes excessive vibration in an ABB electric motor?,"1. Excessive vibration in an ABB electric motor can be caused by defective bearings, and the corrective action is to replace the bearings.
+   Sources: [T1: abb_low_voltage_motors, PDF page 26]
+
+2. Excessive vibration in an ABB electric motor can also be caused by a coupling that is out of balance, and the corrective action is to balance the coupling.
+   Sources: [T2: abb_low_voltage_motors, PDF page 26]
+
+3. Another cause of excessive vibration in an ABB electric motor is bearings not being in line, and the corrective action is to repair the motor.
+   Sources: [T3: abb_low_voltage_motors, PDF page 26]
+
+4. Motor misalignment can also lead to excessive vibration, and the corrective action is to realign the motor.
+   Sources: [T4: abb_low_voltage_motors, PDF page 26]
+
+5. Excessive vibration can be caused by balancing weights that have shifted, and the corrective action is to rebalance the rotor.
+   Sources: [T5: abb_low_voltage_motors, PDF page 26]
+
+6. Weak support can also cause excessive vibration, and the corrective action is to strengthen the base.
+   Sources: [T6: abb_low_voltage_motors, PDF page 26]
+
+7. Driven equipment that is unbalanced can also lead to excessive vibration, and the corrective action is to rebalance the driven equipment.
+   Sources: [T7: abb_low_voltage_motors, PDF page 26]
+
+**Safety note:** Industrial maintenance may involve electrical, mechanical and hydraulic hazards. Isolate relevant energy sources before work and use qualified personnel for hazardous procedures.",abb_low_voltage_motors p.26; abb_low_voltage_motors p.26; abb_low_voltage_motors p.26; abb_low_voltage_motors p.26; abb_low_voltage_motors p.26; abb_low_voltage_motors p.26; abb_low_voltage_motors p.26,,,,,
+U03,What installation and operating instructions are provided for this pump?,"1. The pump must be installed on a solid and even foundation.
+   Sources: [T1: grundfos_cre_manual.pdf, PDF page 7]
+
+2. The product must be installed in a location with access control to prevent unauthorized access.
+   Sources: [T1: grundfos_cre_manual.pdf, PDF page 7]
+
+3. The pump can be set for constant pressure, constant differential pressure, and other control modes.
+   Sources: [T6: grundfos_cre_manual.pdf, PDF page 6]
+
+**Safety note:** Industrial maintenance can involve hazardous energy. Isolate electrical, mechanical and hydraulic energy sources and use qualified personnel.",grundfos_cre_manual.pdf p.7; grundfos_cre_manual.pdf p.6,,,,,
+U04,Show me the control panel on this pump.,"1. The control panel includes buttons labeled with an arrow up, an arrow down, a speaker icon, and a power icon.
+   Sources: [I1: grundfos_cre_manual.pdf, PDF page 30] (visual description)
+
+**Safety note:** Industrial maintenance can involve hazardous energy. Isolate electrical, mechanical and hydraulic energy sources and use qualified personnel.",grundfos_cre_manual.pdf p.30; grundfos_cre_manual.pdf p.1; grundfos_cre_manual.pdf p.1,,,,,
+K02,What are possible causes and remedies when a Grundfos CR pump does not run?,"1. A possible cause for the Grundfos CR pump not running is a defective control device. The corrective action is to check that all safety and pressure switches function correctly and inspect contacts in control devices. Worn or defective parts or control devices should be replaced.
+   Sources: [T1: grundfos_cr_manual, PDF page 30]
+
+2. Another possible cause for the Grundfos CR pump not running is that the starter does not energize. The corrective action is to energize the control circuit and check for voltage to the holding coil. If no voltage, check control circuit fuses. If voltage, check the holding coil for short circuits and replace the bad coil.
+   Sources: [T2: grundfos_cr_manual, PDF page 30]
+
+3. A possible cause for the Grundfos CR pump not running is a defective motor. The corrective action is to turn off the power, disconnect the wiring, and measure the lead-to-lead resistances and lead-to-ground values with an ohmmeter. If an open or grounded winding is found, the motor should be removed, repaired, or replaced.
+   Sources: [T3: grundfos_cr_manual, PDF page 30]
+
+4. A possible cause for the Grundfos CR pump not running is blown fuses or a tripped circuit breaker. The corrective action is to turn off the power, remove the fuses, and check for continuity with an ohmmeter. Replace the blown fuses or reset the circuit breaker. If new fuses blow or the circuit breaker trips again, the electrical installation, motor, and wires must be checked.
+   Sources: [T4: grundfos_cr_manual, PDF page 30]
+
+5. A possible cause for the Grundfos CR pump not running is a motor starter overload protection that is burned or tripped out. The corrective action is to check for voltage on the line and load side of the starter. Replace or reset the burned motor protection. Inspect the starter for other damage. If the protection trips again, check the supply voltage and the starter holding coil.
+   Sources: [T5: grundfos_cr_manual, PDF page 30]
+
+6. A possible cause for the Grundfos CR pump not running is that the pump is blocked or seized. The corrective action is to turn off the power and manually rotate the pump shaft. If the shaft does not rotate easily, check the coupling setting and adjust as necessary. If the shaft rotation is still tight, remove the pump and inspect it. Disassemble and repair the pump.
+   Sources: [T6: grundfos_cr_manual, PDF page 30]
+
+7. A possible cause for the Grundfos CR pump not running is a lack of power to the motor. The corrective action is to check the voltage to the motor terminal box. If no voltage is present, check the starter panel for tripped circuits and reset them.
+   Sources: [T7: grundfos_cr_manual, PDF page 30]
+
+**Safety note:** Industrial maintenance may involve electrical, mechanical and hydraulic hazards. Isolate relevant energy sources before work and use qualified personnel for hazardous procedures.",grundfos_cr_manual p.30; grundfos_cr_manual p.30; grundfos_cr_manual p.30; grundfos_cr_manual p.30; grundfos_cr_manual p.30; grundfos_cr_manual p.30; grundfos_cr_manual p.30,,,,,
+K03,Show me a diagram of a Grundfos pump installation.,"1. The retrieved diagram shows valve, pump, and piping components in a Grundfos pump system, useful for understanding the assembly and flow direction of the pump system.
+   Sources: [I1: grundfos_cr_manual, PDF page 16] (visual description), [I3: grundfos_cr_manual, PDF page 46] (visual description)
+
+**Safety note:** Industrial maintenance may involve electrical, mechanical and hydraulic hazards. Isolate relevant energy sources before work and use qualified personnel for hazardous procedures.",grundfos_cr_manual p.16; grundfos_cr_manual p.20; grundfos_cr_manual p.46,,,,,
