@@ -44,16 +44,78 @@ frontend/
 evaluation/
   evaluate_maintidoc.py
 docs/
-  ARCHITECTURE.md
-  EVALUATION.md
-  LIMITATIONS.md
-  HUMAN_REVIEW_GUIDE.md
+  screenshots/
+ARCHITECTURE.md
+LIMITATIONS.md
+GITHUB_DELIVERY.md
 poetry.lock
 pyproject.toml
 docker-compose.yml
 ```
 
 The file list describes the working development structure; verify paths against the final repository before release.
+
+## Livrables et démonstration (captures d’écran)
+
+Les captures suivantes proviennent de l’interface Streamlit de MAINTiDOC. Elles illustrent les fonctionnalités livrées et les questions utilisées pendant les démonstrations. Les références et scores montrés correspondent à ces exécutions ; les résultats génératifs peuvent varier d’un lancement à l’autre.
+
+### 1. Diagnostic de panne — Pompe Grundfos CR
+
+**Mode :** `Manufacturer knowledge base`  
+**Question :** *What are the possible causes and remedies when a Grundfos CR pump does not run?*
+
+Le système affiche plusieurs causes possibles du non-démarrage d’une pompe, des actions correctives et des références au manuel constructeur Grundfos CR (page 30). Le panneau *Evidence & references* permet de consulter les sources associées.
+
+![Diagnostic de panne Grundfos CR et références documentaires](docs/screenshots/01_manufacturer_troubleshooting.png)
+
+### 2. Diagnostic de vibrations — Moteur ABB
+
+**Mode :** `Manufacturer knowledge base`  
+**Question :** *What causes excessive vibration in an ABB electric motor?*
+
+L’agent propose des causes et actions correctives possibles, en citant les extraits du manuel des moteurs ABB (page 26). Cette capture illustre l’interrogation d’un second constructeur.
+
+![Diagnostic de vibrations d’un moteur ABB](docs/screenshots/02_abb_motor_troubleshooting.png)
+
+### 3. Recherche de schémas techniques — Base constructeur
+
+**Mode :** `Manufacturer knowledge base`  
+**Question :** *Show me a diagram of a Grundfos pump installation.*
+
+Le module de recherche visuelle retrouve des figures d’installation depuis les documents constructeurs, avec indication des pages et des scores de similarité CLIP. Les résultats affichés proviennent du corpus constructeur filtré.
+
+![Schémas d’installation de pompes Grundfos et scores CLIP](docs/screenshots/03_manufacturer_diagrams.png)
+
+### 4. Importation et indexation dynamique des PDF
+
+**Mode :** `Uploaded PDF`  
+**Action :** ajouter le manuel `grundfos_cre_manual.pdf` à la bibliothèque et sélectionner le document actif.
+
+La barre latérale présente l’interface d’importation, le document sélectionné, son nombre de pages (74) et son statut **Ready for questions**. Le document est identifié par son empreinte SHA-256, et ses contenus texte et images sont indexés pour la recherche.
+
+![Bibliothèque des PDF et statut du document indexé](docs/screenshots/04_pdf_upload_indexing.png)
+
+### 5. Recherche multimodale dans un PDF importé
+
+**Mode :** `Uploaded PDF`  
+**Document actif :** `grundfos_cre_manual.pdf`  
+**Question :** *Show me a technical diagram from this manual.*
+
+L’assistant affiche des images extraites du manuel sélectionné, avec pages PDF et scores de similarité CLIP. Ce scénario démontre la recherche image à partir d’une question en langage naturel.
+
+![Recherche de diagrammes dans le manuel Grundfos CRE importé](docs/screenshots/05_uploaded_pdf_diagrams.png)
+
+### 6. Isolation documentaire — Question hors du PDF sélectionné
+
+**Mode :** `Uploaded PDF`  
+**Document actif :** `grundfos_cre_manual.pdf`  
+**Question :** *What causes excessive vibration in an ABB electric motor?*
+
+Comme le document actif concerne Grundfos CRE et non ABB, l’agent indique que la question est hors du périmètre du manuel sélectionné, plutôt que d’utiliser un autre document. Ce comportement illustre le mécanisme d’isolation documentaire.
+
+![Refus d’une question ABB en mode PDF Grundfos CRE](docs/screenshots/06_document_isolation.png)
+
+> **Note de sécurité :** les citations et les contrôles automatiques ne remplacent pas la vérification des procédures de maintenance dans les manuels officiels par un personnel qualifié.
 
 ## Local setup (Windows / PowerShell)
 
@@ -100,7 +162,7 @@ The file list describes the working development structure; verify paths against 
    poetry run streamlit run frontend/agent_app.py
    ```
 
-7. Open `http://127.0.0.1:8501`; API reference: `http://127.0.0.1:8000/docs`.
+7. Open `http://localhost:8501`; API reference: `http://127.0.0.1:8000/docs`.
 
 **Reproducibility note:** PDF manuals, extracted images, human-reviewed annotation files and vector database volumes may be intentionally excluded from Git for copyright, privacy or size reasons. After cloning, restore only legally shareable approved documents and re-run the project's ingestion/indexing steps; an empty database will not answer pre-indexed manufacturer questions. The uploaded-PDF workflow can index new text-based manuals directly. Do not expose the local application to the public internet without authentication and authorization.
 
@@ -129,7 +191,7 @@ poetry run python evaluation/evaluate_maintidoc.py --suite smoke
 poetry run python evaluation/evaluate_maintidoc.py --suite full
 ```
 
-**Latest observed full run: 27 November 2026:** seven HTTP-successful requests, **six of seven automated contracts passed**, one `K03` image source-file isolation warning (`source_isolation_failed:I1`); uploaded-document isolation checks passed **4/4**. This is not a 100% answer-accuracy or safety result. Read [Evaluation](docs/EVALUATION.md) and [Limitations](docs/LIMITATIONS.md).
+**Dernière évaluation complète — 27 novembre 2026 (run `20261127_230617_UTC`) :** **7/7 tests de contrat réussis**, **7/7 requêtes HTTP réussies**, **4/4 contrôles d’isolation des PDF importés réussis**. Le scénario K03 relatif aux images constructeur a réussi après correction du filtrage. Le scénario U01 indique toutefois `missing_expected_concept:cooling_clearance`, ce qui signale une réponse potentiellement incomplète malgré le succès du test de contrat. Ces métriques ne prouvent pas l’exactitude complète des réponses ni la sécurité industrielle. Les rapports détaillés figurent dans `reports/evaluation/`. Consulter également [Limitations](LIMITATIONS.md).
 
 ## Safety and scope
 
