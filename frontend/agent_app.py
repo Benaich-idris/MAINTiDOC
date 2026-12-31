@@ -132,8 +132,57 @@ button[data-testid="stBaseButton-primary"] p {
 [data-testid="stChatInput"] button {
     color:#eaf6ff !important;
 }
+/* High-contrast dark surfaces for text inputs, selectboxes & uploaded file chips */
+[data-testid="stTextInput"] [data-baseweb="input"],
+[data-testid="stTextInput"] [data-baseweb="base-input"] {
+    background-color:#182634 !important;
+    border-color:#3f6574 !important;
+    color:#eef7ff !important;
+}
+[data-testid="stTextInput"] input {
+    background-color:#182634 !important;
+    color:#eef7ff !important;
+    -webkit-text-fill-color:#eef7ff !important;
+    caret-color:#3fe0bf !important;
+}
+[data-testid="stTextInput"] input::placeholder {
+    color:#95a7ba !important;
+    -webkit-text-fill-color:#95a7ba !important;
+    opacity:1 !important;
+}
+[data-testid="stTextInput"] [data-testid="InputInstructions"] {
+    color:#95a7ba !important;
+}
+[data-testid="stSelectbox"] [data-baseweb="select"],
+[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+[data-testid="stSelectbox"] [data-baseweb="select"] div,
+[data-testid="stSelectbox"] [data-baseweb="select"] input {
+    background-color:#182634 !important;
+    border-color:#3f6574 !important;
+    color:#eef7ff !important;
+    -webkit-text-fill-color:#eef7ff !important;
+}
+[data-testid="stSelectbox"] [data-baseweb="select"] span,
+[data-testid="stSelectbox"] [data-baseweb="select"] svg {
+    color:#eef7ff !important;
+    fill:#eef7ff !important;
+}
+[data-testid="stFileUploaderFile"],
+[data-testid="stFileUploaderFile"] > div,
+[data-testid="stFileUploader"] section + div div[role="listitem"],
+[data-testid="stFileUploader"] section + div div[role="listitem"] > div {
+    background-color:#1c3040 !important;
+    border-color:#3f6574 !important;
+    border-radius:10px !important;
+    color:#eef7ff !important;
+}
+[data-testid="stFileUploaderFile"] *,
+[data-testid="stFileUploaderFileName"],
+[data-testid="stFileUploader"] small {
+    color:#eef7ff !important;
+}
 [data-testid="stSidebar"] [data-testid="stAlert"] p {
-    color:#182432 !important;
+    color:#f0f6ff !important;
 }
 [data-testid="stMetricValue"] { color:#d8fff3; }
 [data-testid="stCaptionContainer"], .stCaption { color:#9cafc2 !important; }
