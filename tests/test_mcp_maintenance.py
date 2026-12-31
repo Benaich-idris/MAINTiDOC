@@ -18,6 +18,9 @@ class TestMCPMaintenance(unittest.TestCase):
         self.client = MCPMaintenanceClient(server=self.server, transport="inprocess")
         self.client.initialize()
 
+    def tearDown(self) -> None:
+        self.store.close()
+
     def test_tools_list_exposes_three_roadmap_tools(self) -> None:
         names = {t["name"] for t in self.client.list_tools()}
         self.assertEqual(

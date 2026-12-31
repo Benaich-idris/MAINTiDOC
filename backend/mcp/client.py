@@ -76,7 +76,14 @@ class MCPMaintenanceClient:
                 self._proc.wait(timeout=5)
             except Exception:
                 self._proc.kill()
+                self._proc.wait(timeout=5)
             finally:
+                for stream in (self._proc.stdout, self._proc.stderr):
+                    if stream is not None:
+                        try:
+                            stream.close()
+                        except Exception:
+                            pass
                 self._proc = None
 
     def _rpc(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:

@@ -115,6 +115,11 @@ class MaintenanceStore:
             self._memory_conn.row_factory = sqlite3.Row
         self._init_schema()
 
+    def close(self) -> None:
+        if self._memory_conn is not None:
+            self._memory_conn.close()
+            self._memory_conn = None
+
     def _connect(self) -> sqlite3.Connection:
         if self._memory_conn is not None:
             return self._memory_conn

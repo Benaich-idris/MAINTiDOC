@@ -23,6 +23,9 @@ class TestTicketWorkflow(unittest.TestCase):
             token_manager=self.tokens,
         )
 
+    def tearDown(self) -> None:
+        self.store.close()
+
     def test_propose_interrupts_before_creation_and_approves_cleanly(self) -> None:
         before_tickets = self.client.get_open_tickets("PUMP-CR15-01", user_id="tech_alice")["open_ticket_count"]
 

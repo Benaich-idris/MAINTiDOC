@@ -21,7 +21,7 @@ MAINTiDOC helps technicians search industrial maintenance manuals, retrieve tech
 
 ## Stack
 
-Python 3.13 · Poetry · FastAPI · Streamlit · LangGraph/LangChain · LlamaIndex · PostgreSQL 17 + pgvector · Qdrant · BGE-M3 · CLIP · local Ollama models (`qwen2.5:7b`, `qwen2.5vl:3b`) · PyMuPDF · Docker Compose.
+Python 3.13 · Poetry · FastAPI · Streamlit · Telegram Bot API · LangGraph/LangChain · LlamaIndex · MCP (JSON-RPC 2.0) · PostgreSQL 17 + pgvector · Qdrant · MinIO · MLflow · BGE-M3 · CLIP · adapted `mmarco-mMiniLMv2` reranker · local Ollama models (`qwen2.5:7b`, `qwen2.5vl:3b`, `llama3.2:3b`) · PyMuPDF · Docker Compose.
 
 Development testing used Windows PowerShell and an NVIDIA GeForce GTX 1650 Ti (4 GB VRAM). CUDA acceleration is helpful but performance varies with hardware and software configuration.
 
@@ -29,34 +29,65 @@ Development testing used Windows PowerShell and an NVIDIA GeForce GTX 1650 Ti (4
 
 ```text
 backend/
-  api/
-    main.py
-    agent_main.py
-    upload_main.py
-    index_main.py
-    document_ask_main.py
   agents/
     maintenance_agent.py
     uploaded_document_agent.py
+    ticket_workflow.py          # LangGraph HITL ticket approval workflow (L3.1/L3.4/L3.5)
+  api/
+    main.py
+    agent_main.py               # /agent/ask, /agent/analyze-image, /agent/images/{id}
+    upload_main.py              # /documents/upload
+    index_main.py               # /documents/{id}/index
+    document_ask_main.py        # Unified FastAPI entry point (mounts /documents + /mcp)
+    mcp_main.py                 # /mcp/* history, tickets, HITL draft/approve/cancel (L3.6)
   ingestion/
     dynamic_multimodal_indexer.py
+  mcp/
+    maintenance_server.py       # JSON-RPC 2.0 MCP server (stdio & in-process) (L3.2)
+    client.py                   # Integrated MCP client (L3.3)
+    security.py                 # Server-side RBAC, HMAC approval tokens & idempotency
+    store.py                    # SQLite equipment history & idempotent ticket store
   retrieval/
     ...
+  schemas/
+    multimodal.py               # Pydantic v2 VisionAnalysisResult & StructuredMaintenanceResponse
+  security/
+    identities.py               # Telegram identity mapping, rate limiter, prompt-injection guard
+  vision/
+    vlm_analyzer.py             # Open-weights Qwen2.5-VL photo analyzer (L2.1)
+    photo_rag.py                # Photo -> VLM -> Multimodal RAG + ambiguity gating (L2.2/L2.6)
+bot/
+  telegram_bot.py               # Telegram bot (/start, /ask, /analyze, /history, /tickets, /create_ticket, /approve, /cancel)
 frontend/
-  agent_app.py
+  agent_app.py                  # Streamlit V1–V3/V4 UI (text RAG, uploaded PDF, photo VLM, MCP tickets)
+scripts/
+  build_reranker_dataset.py     # Resumable bilingual EN/FR L2.3 dataset builder
+  train_reranker.py             # Pure-PyTorch L2.4 multilingual reranker trainer
+  evaluate_reranker.py          # L2.5 nDCG@5 & MRR@10 comparative benchmark
 evaluation/
-  evaluate_maintidoc.py
+  evaluate_maintidoc.py         # 7-case RAG contract suite
+  evaluate_v4_scenarios.py      # 150-scenario evaluation & security benchmark (L4.5)
+tests/
+  test_vlm_analyzer.py
+  test_photo_rag.py
+  test_reranker_dataset.py
+  test_reranker_pipeline.py
+  test_mcp_maintenance.py
+  test_ticket_workflow.py
+  test_telegram_bot_and_security.py
 docs/
+  DEPLOYMENT.md
+  LANGGRAPH_WORKFLOW.md
+  DEMO_GUIDE.md
   screenshots/
+.env.example
+Dockerfile
+docker-compose.yml
 ARCHITECTURE.md
 LIMITATIONS.md
-GITHUB_DELIVERY.md
 poetry.lock
 pyproject.toml
-docker-compose.yml
 ```
-
-The file list describes the working development structure; verify paths against the final repository before release.
 
 ## Livrables et démonstration (captures d’écran)
 
@@ -169,32 +200,57 @@ Comme le document actif concerne Grundfos CRE et non ABB, l’agent indique que 
 
 **Reproducibility note:** PDF manuals, extracted images, human-reviewed annotation files and vector database volumes may be intentionally excluded from Git for copyright, privacy or size reasons. After cloning, restore only legally shareable approved documents and re-run the project's ingestion/indexing steps; an empty database will not answer pre-indexed manufacturer questions. The uploaded-PDF workflow can index new text-based manuals directly. Do not expose the local application to the public internet without authentication and authorization.
 
-## API examples
+## API endpoints
 
-- `GET /health` and `GET /agent/health`
-- `POST /agent/ask` — original manufacturer knowledge-base agent
-- `POST /documents/upload` — upload, validate, and identify PDF
-- `GET /documents/{document_id}` — saved document metadata
-- `POST /documents/{document_id}/index` — index uploaded text and embedded images
-- `POST /documents/{document_id}/ask` — ask only about the selected document
-- `GET /agent/images/{image_id}` — locally serve an indexed image
+- **Health & RAG:**
+  - `GET /health` and `GET /agent/health`
+  - `POST /agent/ask` — manufacturer knowledge-base agent
+  - `POST /agent/analyze-image` — equipment photo upload → Qwen2.5-VL inspection + multimodal RAG (returns `StructuredMaintenanceResponse` with `citations`, `uncertainties`, and `clarification_questions`)
+  - `GET /agent/images/{image_id}` — locally serve an indexed image
+- **Dynamic Uploaded PDFs (document-isolated):**
+  - `POST /documents/upload` · `GET /documents/{document_id}` · `POST /documents/{document_id}/index` · `POST /documents/{document_id}/ask`
+- **MCP Maintenance & Human-in-the-Loop Tickets (server-side RBAC via `X-User-Id` or `X-Telegram-User-Id`):**
+  - `GET /mcp/whoami` · `GET /mcp/equipment`
+  - `GET /mcp/equipment/{equipment_id}/history` · `GET /mcp/equipment/{equipment_id}/tickets`
+  - `POST /mcp/tickets/draft` — pauses at LangGraph `interrupt_before=["execute_create_ticket"]`
+  - `POST /mcp/tickets/{draft_id}/approve` — verifies exact `content_hash` + user role, issues HMAC token, creates ticket idempotently
+  - `POST /mcp/tickets/{draft_id}/cancel` — cancels pending draft
 
-Example uploaded-document request:
+## Telegram Bot commands (L4.1 / L4.2)
 
-```json
-{"question": "What are the motor cooling requirements for this pump?"}
-```
+Set `TELEGRAM_BOT_TOKEN` and `MAINTIDOC_TELEGRAM_USER_MAP` in `.env` (see [.env.example](.env.example) and [DEPLOYMENT.md](docs/DEPLOYMENT.md)), then run `poetry run python -m bot.telegram_bot`:
 
-Use the SHA-256 `document_id` returned by upload in the URL. The same PDF bytes get the same ID.
+| Command | Function |
+| :--- | :--- |
+| `/start` | Initialize session & verify server-side mapped identity/role |
+| `/ask <question>` | Documentary RAG question with cited pages |
+| `/analyze [question]` + photo | Equipment photo VLM analysis + multimodal RAG |
+| `/history <equipment_id>` | Query MCP equipment maintenance history |
+| `/tickets <equipment_id>` | List open MCP tickets |
+| `/create_ticket <id> \| <issue>` | Prepare ticket draft (pauses for human approval) |
+| `/approve [draft_id]` | Approve exact frozen draft content |
+| `/cancel [draft_id]` | Cancel pending draft |
 
-## Evaluation
+## Tests & Evaluation
 
 ```powershell
-poetry run python evaluation/evaluate_maintidoc.py --suite smoke
+# 1. Automated unit, MCP, LangGraph HITL, Telegram bot & security tests (30 tests)
+poetry run python -m unittest discover -s tests -v
+
+# 2. L4.5 — 150-scenario evaluation & security benchmark
+poetry run python evaluation/evaluate_v4_scenarios.py
+
+# 3. L2.5 — Held-out multilingual reranker benchmark (nDCG@5, MRR@10)
+poetry run python scripts/evaluate_reranker.py --adapted-model models/reranker/maintidoc-reranker-v1
+
+# 4. V1/V2 API contract suite (requires FastAPI + PostgreSQL + Ollama running)
 poetry run python evaluation/evaluate_maintidoc.py --suite full
 ```
 
-**Dernière évaluation complète — 27 novembre 2026 (run `20261127_230617_UTC`) :** **7/7 tests de contrat réussis**, **7/7 requêtes HTTP réussies**, **4/4 contrôles d’isolation des PDF importés réussis**. Le scénario K03 relatif aux images constructeur a réussi après correction du filtrage. Le scénario U01 indique toutefois `missing_expected_concept:cooling_clearance`, ce qui signale une réponse potentiellement incomplète malgré le succès du test de contrat. Ces métriques ne prouvent pas l’exactitude complète des réponses ni la sécurité industrielle. Les rapports détaillés figurent dans `reports/evaluation/`. Consulter également [Limitations](LIMITATIONS.md).
+- **Automated unit & integration tests:** **30/30 passing**.
+- **L2.5 Reranker benchmark (122 held-out EN/FR queries across 4 unseen manuals):** `nDCG@5` `0.6224` (no reranker) → `0.6942` (base) → **`0.7316`** (adapted v1); `MRR@10` `0.6057` → `0.6707` → **`0.7102`** ([report](reports/evaluation/reranker_comparison_20261231_173340_UTC.md)).
+- **L4.5 150-scenario evaluation & security benchmark:** **150/150 passing** (retrieval citations, VLM ambiguity gating, MCP/HITL approval & idempotency, prompt-injection & RBAC blocking, Telegram bot) ([report](reports/evaluation/v4_150_scenarios_20261231_181535_UTC.md)).
+- **V1/V2 7-case live API contract run (`20261127_230617_UTC`):** **7/7 passing**, **4/4 uploaded-PDF isolation checks passing**. See [DEMO_GUIDE.md](docs/DEMO_GUIDE.md) and [LIMITATIONS.md](LIMITATIONS.md).
 
 ## Safety and scope
 

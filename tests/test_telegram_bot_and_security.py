@@ -77,13 +77,16 @@ class _InProcessBotBackend:
 
 class TestTelegramBotAndSecurity(unittest.TestCase):
     def setUp(self) -> None:
-        store = MaintenanceStore(":memory:")
+        self.store = MaintenanceStore(":memory:")
         tokens = ApprovalTokenManager(secret="bot-test-secret", ttl_seconds=300)
-        server = MaintenanceMCPServer(store=store, token_manager=tokens)
+        server = MaintenanceMCPServer(store=self.store, token_manager=tokens)
         client = MCPMaintenanceClient(server=server, transport="inprocess")
         client.initialize()
         self.workflow = MaintenanceTicketWorkflow(mcp_client=client, token_manager=tokens)
         self.bot = TelegramBotHandler(_InProcessBotBackend(self.workflow))
+
+    def tearDown(self) -> None:
+        self.store.close()
 
     def test_identity_mapping_and_unmapped_rejection(self) -> None:
         alice = resolve_messaging_identity("telegram", "1001")
