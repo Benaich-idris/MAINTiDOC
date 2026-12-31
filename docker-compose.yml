@@ -1,16 +1,136 @@
+# MAINTiDOC — Unified Docker Compose (L4.3)
+#
+# Core infrastructure (starts by default with `docker compose up -d`):
+#   - qdrant          (vector database)
+#   - postgres        (PostgreSQL 17 + pgvector)
+#   - minio           (object/file storage)
+#   - mlflow          (experiment tracking)
+#
+# Full application stack (`docker compose --profile full up -d --build`):
+#   - api             (FastAPI: RAG + VLM + MCP + HITL tickets)
+#   - streamlit       (Web UI)
+#   - telegram-bot    (Telegram messaging client, requires TELEGRAM_BOT_TOKEN)
 
 services:
   qdrant:
     image: qdrant/qdrant:latest
     container_name: maintidoc-qdrant
     restart: unless-stopped
-
     ports:
       - "127.0.0.1:6333:6333"
       - "127.0.0.1:6334:6334"
-
     volumes:
       - qdrant_storage:/qdrant/storage
 
+  maintidoc-postgres:
+    image: pgvector/pgvector:pg17
+    container_name: maintidoc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MAINTIDOC_PG_DB:-maintidoc}
+      POSTGRES_USER: ${MAINTIDOC_PG_USER:-maintidoc}
+      POSTGRES_PASSWORD: ${MAINTIDOC_PG_PASSWORD:-maintidoc_local_dev}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - maintidoc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MAINTIDOC_PG_USER:-maintidoc} -d ${MAINTIDOC_PG_DB:-maintidoc}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    container_name: maintidoc-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-maintidoc_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-maintidoc_minio_dev}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_data:/data
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.19.0
+    container_name: maintidoc-mlflow
+    restart: unless-stopped
+    command: >
+      mlflow server
+      --host 0.0.0.0
+      --port 5000
+      --backend-store-uri sqlite:///mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: maintidoc-api
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    depends_on:
+      maintidoc-postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    environment:
+      MAINTIDOC_PG_HOST: maintidoc-postgres
+      MAINTIDOC_PG_PORT: "5432"
+      MAINTIDOC_PG_DB: ${MAINTIDOC_PG_DB:-maintidoc}
+      MAINTIDOC_PG_USER: ${MAINTIDOC_PG_USER:-maintidoc}
+      MAINTIDOC_PG_PASSWORD: ${MAINTIDOC_PG_PASSWORD:-maintidoc_local_dev}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      MAINTIDOC_LLM_MODEL: ${MAINTIDOC_LLM_MODEL:-qwen2.5:7b}
+      MAINTIDOC_VISION_MODEL: ${MAINTIDOC_VISION_MODEL:-qwen2.5vl:3b}
+      MAINTIDOC_APPROVAL_SECRET: ${MAINTIDOC_APPROVAL_SECRET:-maintidoc-local-dev-approval-secret}
+      MAINTIDOC_TELEGRAM_USER_MAP: ${MAINTIDOC_TELEGRAM_USER_MAP:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+
+  streamlit:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: maintidoc-streamlit
+    profiles: ["app", "full"]
+    restart: unless-stopped
+    depends_on:
+      - api
+    command: ["streamlit", "run", "frontend/agent_app.py", "--server.port=8501", "--server.address=0.0.0.0"]
+    environment:
+      MAINTIDOC_API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:8501:8501"
+
+  telegram-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: maintidoc-telegram-bot
+    profiles: ["bot", "full"]
+    restart: unless-stopped
+    depends_on:
+      - api
+    command: ["python", "-m", "bot.telegram_bot"]
+    environment:
+      MAINTIDOC_API_URL: http://api:8000
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+
 volumes:
   qdrant_storage:
+  maintidoc_pgdata:
+  minio_data:
+  mlflow_data:

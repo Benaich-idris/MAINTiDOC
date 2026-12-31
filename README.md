@@ -4,17 +4,20 @@
 
 MAINTiDOC helps technicians search industrial maintenance manuals, retrieve technical diagrams, and draft answers with references to the underlying PDF pages. It is a **documentary aid**, not an autonomous diagnostic system or an equipment controller. Technicians must verify safety-critical steps against the actual manufacturer documentation.
 
-## Demonstrated functionality
+## Delivered Capabilities (V1 → V4)
 
-- Manufacturer knowledge-base mode with retrieved text, diagrams, and a small set of human-approved troubleshooting records.
-- Uploaded-PDF mode: validate and save a PDF, index document text with BGE-M3 and extracted images with CLIP, and ask questions scoped to its SHA-256 document identifier.
-- PostgreSQL with pgvector for dynamic text/image retrieval; an earlier manufacturer-knowledge workflow also uses Qdrant.
-- LangGraph routing between text, image, and combined retrieval; Ollama/Qwen2.5 for answer generation and Qwen2.5-VL for image description.
-- FastAPI API and Streamlit frontend with image previews and cited source pages.
-- Citation-identifier checks, document-scoped retrieval for uploaded PDFs, and explicit abstention for some unsupported requests.
-- Seven-case automated API/retrieval evaluation suite.
-
-**Not demonstrated as complete:** authenticated multi-user access control; image-grounded user-photo interpretation as an end-to-end user workflow; MCP maintenance-history/ticket approval; fine-tuned reranker comparison; MLflow and comprehensive CI/security testing. These are requirements in the larger assignment, not validated features of this prototype.
+- **V1 — Documentary RAG & Isolation:** Manufacturer KB (Grundfos, ABB, WEG) + Uploaded-PDF mode with SHA-256 document isolation, BGE-M3 embeddings in PostgreSQL+pgvector / Qdrant, FastAPI & Streamlit UI, citation-ID validation, and explicit abstention.
+- **V2 — Multimodal VLM & Adapted Reranker:**
+  - Open-weights VLM photo analyzer (`qwen2.5vl:3b` via Ollama, [vlm_analyzer.py](backend/vision/vlm_analyzer.py)) + photo-to-RAG orchestration ([photo_rag.py](backend/vision/photo_rag.py)) + `POST /agent/analyze-image` + Streamlit photo upload with structured Pydantic outputs (`citations`, `uncertainties`, `clarification_questions`).
+  - Bilingual EN/FR document-split reranker dataset (943 queries / 2,829 contrastive triplets across 30 manuals) and fine-tuned compact multilingual cross-encoder (`maintidoc-reranker-v1`).
+  - **Observed held-out benchmark (122 unseen queries, 4 unseen manuals):** `nDCG@5` improved from `0.6224` (no reranker) → `0.6942` (base) → **`0.7316`** (adapted), and `MRR@10` from `0.6057` → `0.6707` → **`0.7102`** ([report](reports/evaluation/reranker_comparison_20261231_173340_UTC.md)).
+- **V3 — Agentic LangGraph & MCP Maintenance Service:**
+  - Standard JSON-RPC 2.0 MCP server ([maintenance_server.py](backend/mcp/maintenance_server.py)) & client ([client.py](backend/mcp/client.py)) exposing `get_equipment_history`, `get_open_tickets`, and `create_ticket`.
+  - Documented LangGraph `StateGraph` ([LANGGRAPH_WORKFLOW.md](docs/LANGGRAPH_WORKFLOW.md)) with `interrupt_before=["execute_create_ticket"]`, server-side RBAC, content+user-bound HMAC-SHA256 approval tokens, and SQLite idempotency.
+- **V4 — Telegram Bot, Security & Unified Deployment:**
+  - Operational Telegram bot ([telegram_bot.py](bot/telegram_bot.py)) supporting `/start`, `/ask`, `/analyze`, `/history`, `/tickets`, `/create_ticket`, `/approve`, `/cancel` with server-side `X-Telegram-User-Id` identity mapping, rate limiting, prompt-injection blocking, and minimal audit logging.
+  - Unified [docker-compose.yml](docker-compose.yml) (Qdrant, PostgreSQL+pgvector, MinIO, MLflow, FastAPI, Streamlit, Telegram Bot), [Dockerfile](Dockerfile), [.env.example](.env.example), [DEPLOYMENT.md](docs/DEPLOYMENT.md), and [DEMO_GUIDE.md](docs/DEMO_GUIDE.md).
+  - Automated test suite (**30/30 unit & integration tests passing**) + **150-scenario evaluation & security benchmark** (**150/150 passing**, [report](reports/evaluation/v4_150_scenarios_20261231_181535_UTC.md)).
 
 ## Stack
 
@@ -202,4 +205,4 @@ poetry run python evaluation/evaluate_maintidoc.py --suite full
 
 ## Assignment status
 
-This repository demonstrates the **multimodal RAG/agent prototype subset** of the academic MAINTiDOC brief. The brief additionally specifies MCP tools, human-approved tickets, fine-tuning experiments, security tests and MLOps; the [Limitations](docs/LIMITATIONS.md) file records these gaps rather than claiming full assignment completion.
+All four stages of the MAINTiDOC roadmap (V1–V4) are implemented and verified with automated tests and evaluation reports. Observed metrics remain experimental results on local hardware, not industrial safety guarantees; see [LIMITATIONS.md](LIMITATIONS.md) for documented constraints.

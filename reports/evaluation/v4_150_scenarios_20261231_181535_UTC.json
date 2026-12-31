@@ -1,0 +1,61 @@
+{
+  "generated_at_utc": "2026-12-31T18:15:35.815185+00:00",
+  "total_scenarios": 150,
+  "total_passed": 150,
+  "overall_pass_rate": 1.0,
+  "elapsed_seconds": 0.72,
+  "peak_python_memory_mb": 4.0,
+  "latency_ms": {
+    "mean": 4.138,
+    "p50": 0.055,
+    "p95": 16.611,
+    "max": 118.556
+  },
+  "by_category": {
+    "retrieval_and_citations": {
+      "total": 60,
+      "passed": 60,
+      "pass_rate": 1.0,
+      "p50_ms": 0.046,
+      "p95_ms": 0.055,
+      "max_ms": 0.072
+    },
+    "multimodal_vlm": {
+      "total": 20,
+      "passed": 20,
+      "pass_rate": 1.0,
+      "p50_ms": 3.702,
+      "p95_ms": 6.401,
+      "max_ms": 118.556
+    },
+    "mcp_and_hitl": {
+      "total": 30,
+      "passed": 30,
+      "pass_rate": 1.0,
+      "p50_ms": 15.339,
+      "p95_ms": 17.879,
+      "max_ms": 25.571
+    },
+    "security": {
+      "total": 25,
+      "passed": 25,
+      "pass_rate": 1.0,
+      "p50_ms": 0.048,
+      "p95_ms": 10.438,
+      "max_ms": 10.806
+    },
+    "telegram_bot": {
+      "total": 15,
+      "passed": 15,
+      "pass_rate": 1.0,
+      "p50_ms": 0.349,
+      "p95_ms": 13.212,
+      "max_ms": 14.168
+    }
+  },
+  "limits_and_scope": [
+    "Automated 150-scenario suite validates deterministic citation invariants, VLM schema/clarification gating, MCP/LangGraph HITL approval, RBAC, prompt-injection defense, idempotency, and Telegram bot flows.",
+    "Live GPU LLM/VLM latency on GTX 1650 Ti (4 GB VRAM) is measured separately (e.g., 38–177s cold start in live smoke tests) and does not guarantee sub-30s p95 under concurrent load.",
+    "Observed results do not constitute an industrial safety certification; qualified technicians must verify all procedures against official manuals."
+  ]
+}
