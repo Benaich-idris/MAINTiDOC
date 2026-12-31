@@ -26,8 +26,8 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from sentence_transformers import CrossEncoder, InputExample
-from torch.utils.data import DataLoader
+from sentence_transformers import CrossEncoder
+from torch.utils.data import DataLoader, Dataset
 
 DEFAULT_DATASET_DIR = Path("data/annotations/finetuning/reranker_dataset_v1")
 DEFAULT_BASE_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
@@ -95,6 +95,99 @@ def build_training_pairs(
     return pairs
 
 
+class PairDataset(Dataset):
+    """Lightweight dataset of (query, passage, binary_label) pairs."""
+
+    def __init__(self, pairs: list[tuple[str, str, float]]) -> None:
+        self.pairs = pairs
+
+    def __len__(self) -> int:
+        return len(self.pairs)
+
+    def __getitem__(self, idx: int) -> tuple[str, str, float]:
+        return self.pairs[idx]
+
+
+def train_cross_encoder_pytorch(
+    model: CrossEncoder,
+    pairs: list[tuple[str, str, float]],
+    *,
+    epochs: int,
+    batch_size: int,
+    lr: float,
+    max_length: int,
+    device: str,
+    use_amp: bool,
+) -> list[float]:
+    """Fine-tune a CrossEncoder with BCEWithLogitsLoss using pure PyTorch (no datasets/Trainer dependency)."""
+    tokenizer = model.tokenizer
+    net = model.model
+    net.to(device)
+    net.train()
+
+    def collate(batch: list[tuple[str, str, float]]) -> tuple[dict[str, torch.Tensor], torch.Tensor]:
+        queries = [b[0] for b in batch]
+        docs = [b[1] for b in batch]
+        labels = torch.tensor([b[2] for b in batch], dtype=torch.float32)
+        enc = tokenizer(
+            queries,
+            docs,
+            padding=True,
+            truncation=True,
+            max_length=max_length,
+            return_tensors="pt",
+        )
+        return enc, labels
+
+    loader = DataLoader(PairDataset(pairs), batch_size=batch_size, shuffle=True, collate_fn=collate)
+    total_steps = max(1, len(loader) * epochs)
+    warmup_steps = math.ceil(total_steps * 0.1)
+
+    optimizer = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=0.01)
+
+    def lr_lambda(step: int) -> float:
+        if step < warmup_steps:
+            return float(step + 1) / float(max(1, warmup_steps))
+        progress = float(step - warmup_steps) / float(max(1, total_steps - warmup_steps))
+        return max(0.0, 1.0 - progress)
+
+    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+    loss_fn = torch.nn.BCEWithLogitsLoss()
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+
+    epoch_losses: list[float] = []
+    for epoch in range(1, epochs + 1):
+        net.train()
+        running_loss = 0.0
+        for step, (enc, labels) in enumerate(loader, start=1):
+            enc = {k: v.to(device) for k, v in enc.items()}
+            labels = labels.to(device)
+            optimizer.zero_grad(set_to_none=True)
+
+            with torch.amp.autocast("cuda", enabled=use_amp):
+                logits = net(**enc).logits.squeeze(-1)
+                loss = loss_fn(logits, labels)
+
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(net.parameters(), 1.0)
+            scaler.step(optimizer)
+            scaler.update()
+            scheduler.step()
+
+            running_loss += float(loss.item())
+            if step % 100 == 0 or step == len(loader):
+                print(
+                    f"  Epoch {epoch}/{epochs} | Step {step}/{len(loader)} | "
+                    f"Avg Loss: {running_loss / step:.4f}",
+                    flush=True,
+                )
+        epoch_losses.append(round(running_loss / max(1, len(loader)), 6))
+
+    net.eval()
+    return epoch_losses
+
+
 def evaluate_dev_mrr(
     model: CrossEncoder,
     dev_rows: list[dict[str, Any]],
@@ -156,8 +249,6 @@ def main() -> None:
         max_negatives_per_query=args.max_negatives,
         seed=args.seed,
     )
-    train_examples = [InputExample(texts=[q, d], label=lbl) for q, d, lbl in pairs]
-    train_loader = DataLoader(train_examples, shuffle=True, batch_size=args.batch_size)
 
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -181,14 +272,15 @@ def main() -> None:
     dev_mrr_before = evaluate_dev_mrr(model, dev_rows, batch_size=max(8, args.batch_size))
     print(f"Dev MRR (before fine-tuning): {dev_mrr_before:.4f}", flush=True)
 
-    warmup_steps = math.ceil(len(train_loader) * args.epochs * 0.1)
-    model.fit(
-        train_dataloader=train_loader,
+    epoch_losses = train_cross_encoder_pytorch(
+        model,
+        pairs,
         epochs=args.epochs,
-        warmup_steps=warmup_steps,
-        optimizer_params={"lr": args.lr},
+        batch_size=args.batch_size,
+        lr=args.lr,
+        max_length=args.max_length,
+        device=device,
         use_amp=use_amp,
-        show_progress_bar=True,
     )
 
     dev_mrr_after = evaluate_dev_mrr(model, dev_rows, batch_size=max(8, args.batch_size))
@@ -208,10 +300,10 @@ def main() -> None:
             "learning_rate": args.lr,
             "max_length": args.max_length,
             "max_negatives_per_query": args.max_negatives,
-            "warmup_steps": warmup_steps,
             "use_amp": use_amp,
             "seed": args.seed,
         },
+        "epoch_losses": epoch_losses,
         "dataset": {
             "dir": str(dataset_dir),
             "train_sha256": sha256_file(train_path),

@@ -1,0 +1,143 @@
+{
+  "generated_at_utc": "2026-12-31T17:33:40.143308+00:00",
+  "dataset_dir": "C:\\Users\\HP\\Documents\\MAINTiDOC\\data\\annotations\\finetuning\\reranker_dataset_v1",
+  "test_queries": 122,
+  "candidate_pool_size": 520,
+  "top_k_candidates": 20,
+  "device": "cuda",
+  "models": {
+    "biencoder": "BAAI/bge-m3",
+    "base_reranker": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    "adapted_reranker": "C:\\Users\\HP\\Documents\\MAINTiDOC\\models\\reranker\\maintidoc-reranker-v1"
+  },
+  "timings_seconds": {
+    "no_reranker": 85.81,
+    "base_reranker": 37.33,
+    "adapted_reranker": 36.17
+  },
+  "results": {
+    "no_reranker": {
+      "overall": {
+        "count": 122,
+        "ndcg_at_5": 0.6224,
+        "mrr_at_10": 0.6057,
+        "recall_at_5": 0.7049,
+        "recall_at_10": 0.7869
+      },
+      "by_language": {
+        "en": {
+          "count": 61,
+          "ndcg_at_5": 0.6645,
+          "mrr_at_10": 0.6406,
+          "recall_at_5": 0.7541,
+          "recall_at_10": 0.8033
+        },
+        "fr": {
+          "count": 61,
+          "ndcg_at_5": 0.5804,
+          "mrr_at_10": 0.5707,
+          "recall_at_5": 0.6557,
+          "recall_at_10": 0.7705
+        }
+      },
+      "by_family": {
+        "motors": {
+          "count": 62,
+          "ndcg_at_5": 0.5208,
+          "mrr_at_10": 0.509,
+          "recall_at_5": 0.5968,
+          "recall_at_10": 0.6935
+        },
+        "pumps": {
+          "count": 60,
+          "ndcg_at_5": 0.7274,
+          "mrr_at_10": 0.7056,
+          "recall_at_5": 0.8167,
+          "recall_at_10": 0.8833
+        }
+      }
+    },
+    "base_reranker": {
+      "overall": {
+        "count": 122,
+        "ndcg_at_5": 0.6942,
+        "mrr_at_10": 0.6707,
+        "recall_at_5": 0.7787,
+        "recall_at_10": 0.8197
+      },
+      "by_language": {
+        "en": {
+          "count": 61,
+          "ndcg_at_5": 0.7384,
+          "mrr_at_10": 0.7209,
+          "recall_at_5": 0.8033,
+          "recall_at_10": 0.8361
+        },
+        "fr": {
+          "count": 61,
+          "ndcg_at_5": 0.6499,
+          "mrr_at_10": 0.6204,
+          "recall_at_5": 0.7541,
+          "recall_at_10": 0.8033
+        }
+      },
+      "by_family": {
+        "motors": {
+          "count": 62,
+          "ndcg_at_5": 0.5984,
+          "mrr_at_10": 0.5798,
+          "recall_at_5": 0.6774,
+          "recall_at_10": 0.7419
+        },
+        "pumps": {
+          "count": 60,
+          "ndcg_at_5": 0.7931,
+          "mrr_at_10": 0.7646,
+          "recall_at_5": 0.8833,
+          "recall_at_10": 0.9
+        }
+      }
+    },
+    "adapted_reranker": {
+      "overall": {
+        "count": 122,
+        "ndcg_at_5": 0.7316,
+        "mrr_at_10": 0.7102,
+        "recall_at_5": 0.8033,
+        "recall_at_10": 0.8279
+      },
+      "by_language": {
+        "en": {
+          "count": 61,
+          "ndcg_at_5": 0.7822,
+          "mrr_at_10": 0.7655,
+          "recall_at_5": 0.8361,
+          "recall_at_10": 0.8525
+        },
+        "fr": {
+          "count": 61,
+          "ndcg_at_5": 0.681,
+          "mrr_at_10": 0.6548,
+          "recall_at_5": 0.7705,
+          "recall_at_10": 0.8033
+        }
+      },
+      "by_family": {
+        "motors": {
+          "count": 62,
+          "ndcg_at_5": 0.6286,
+          "mrr_at_10": 0.599,
+          "recall_at_5": 0.7258,
+          "recall_at_10": 0.7581
+        },
+        "pumps": {
+          "count": 60,
+          "ndcg_at_5": 0.8381,
+          "mrr_at_10": 0.825,
+          "recall_at_5": 0.8833,
+          "recall_at_10": 0.9
+        }
+      }
+    }
+  }
+}
