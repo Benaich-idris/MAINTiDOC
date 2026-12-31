@@ -12,6 +12,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from backend.api.index_main import app
+from backend.api.mcp_main import router as mcp_router
 from backend.agents.uploaded_document_agent import (
     UploadedDocumentAgent,
     load_uploaded_metadata,
@@ -116,3 +117,4 @@ async def ask_uploaded_document(document_id: str, request: DocumentAskRequest):
 
 
 app.include_router(router)
+app.include_router(mcp_router)

@@ -915,6 +915,99 @@ with st.expander("📷 Analyze an equipment photograph (V2 multimodal)", expande
                 st.error(str(exc))
                 st.caption("Ensure FastAPI, PostgreSQL, and Ollama (qwen2.5vl) are running.")
 
+with st.expander("🛠️ Maintenance History & Ticket Approval (MCP / LangGraph V3)", expanded=False):
+    mcp_user = st.selectbox(
+        "Active technician identity (server-side RBAC)",
+        ["tech_alice", "sup_bob", "viewer_charlie", "admin_idris"],
+        key="mcp_active_user",
+        help="viewer_charlie is read-only; ticket drafting and approval are blocked server-side.",
+    )
+    mcp_eq = st.selectbox(
+        "Equipment ID",
+        ["PUMP-CR15-01", "PUMP-CRE10-02", "MOTOR-ABB-M3BP-01", "MOTOR-WEG-W22-03"],
+        key="mcp_equipment_id",
+    )
+    col_h, col_t = st.columns(2)
+    with col_h:
+        if st.button("Load MCP history", use_container_width=True, key="mcp_load_history_btn"):
+            try:
+                hist_data = api_json("GET", f"/mcp/equipment/{mcp_eq}/history", params={"user_id": mcp_user}, timeout=30)
+                st.session_state["mcp_history_view"] = hist_data
+            except RuntimeError as exc:
+                st.error(str(exc))
+    with col_t:
+        if st.button("Load open tickets", use_container_width=True, key="mcp_load_tickets_btn"):
+            try:
+                tkt_data = api_json("GET", f"/mcp/equipment/{mcp_eq}/tickets", params={"user_id": mcp_user}, timeout=30)
+                st.session_state["mcp_tickets_view"] = tkt_data
+            except RuntimeError as exc:
+                st.error(str(exc))
+
+    if st.session_state.get("mcp_history_view"):
+        h = st.session_state["mcp_history_view"]
+        st.caption(f"History for {h['equipment']['equipment_id']} ({h['equipment']['manufacturer']} {h['equipment']['model']})")
+        for ev in h.get("history", []):
+            st.markdown(f"- **{ev['event_date']}** ({ev['event_type']}): {ev['summary']}")
+
+    if st.session_state.get("mcp_tickets_view"):
+        t = st.session_state["mcp_tickets_view"]
+        st.caption(f"Open tickets for {t['equipment']['equipment_id']}: {t['open_ticket_count']}")
+        for tk in t.get("open_tickets", []):
+            st.markdown(f"- **{tk['ticket_id']}** — {tk['title']} (approved by `{tk['approved_by']}`)")
+
+    st.divider()
+    issue_input = st.text_input(
+        "Describe maintenance issue to draft a ticket",
+        placeholder="e.g., Mechanical seal weeping observed during shift check",
+        key="mcp_issue_input",
+    )
+    if st.button("Propose ticket draft (pauses for approval)", type="primary", key="mcp_draft_btn"):
+        try:
+            draft = api_json(
+                "POST",
+                "/mcp/tickets/draft",
+                json={"equipment_id": mcp_eq, "issue_summary": issue_input, "user_id": mcp_user},
+                timeout=30,
+            )
+            st.session_state["mcp_pending_draft"] = draft
+        except RuntimeError as exc:
+            st.error(str(exc))
+
+    pending = st.session_state.get("mcp_pending_draft")
+    if pending and pending.get("status") == "awaiting_approval":
+        st.warning(f"Pending human approval · Draft `{pending['draft_id']}` (no ticket created yet)")
+        st.markdown(f"**Title:** {pending['draft_title']}")
+        st.markdown(f"**Description:** {pending['draft_description']}")
+        st.caption(f"Content SHA-256: `{pending['content_hash'][:16]}...`")
+        c_ok, c_cancel = st.columns(2)
+        with c_ok:
+            if st.button("Approve exact draft & create ticket", type="primary", use_container_width=True, key="mcp_approve_btn"):
+                try:
+                    res = api_json(
+                        "POST",
+                        f"/mcp/tickets/{pending['draft_id']}/approve",
+                        json={"content_hash": pending["content_hash"], "user_id": mcp_user},
+                        timeout=30,
+                    )
+                    st.session_state["mcp_pending_draft"] = res
+                    tkt = res["ticket_result"]["ticket"]
+                    st.success(f"Ticket `{tkt['ticket_id']}` created (idempotent_replay={res['ticket_result']['idempotent_replay']}).")
+                except RuntimeError as exc:
+                    st.error(str(exc))
+        with c_cancel:
+            if st.button("Cancel draft", use_container_width=True, key="mcp_cancel_btn"):
+                try:
+                    res = api_json(
+                        "POST",
+                        f"/mcp/tickets/{pending['draft_id']}/cancel",
+                        json={"user_id": mcp_user},
+                        timeout=30,
+                    )
+                    st.session_state["mcp_pending_draft"] = res
+                    st.info(f"Draft `{pending['draft_id']}` cancelled. No ticket created.")
+                except RuntimeError as exc:
+                    st.error(str(exc))
+
 prompt = st.chat_input("Ask about a fault, procedure, component or diagram...", disabled=not can_ask)
 question = prompt or st.session_state.pop("pending_question", None)
 if question and question.strip() and can_ask:
