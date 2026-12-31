@@ -22,7 +22,7 @@ from typing import Any, Literal
 
 import psycopg
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 
@@ -30,6 +30,9 @@ from pydantic import BaseModel, Field
 
 from backend.api.main import app
 from backend.agents.maintenance_agent import MaintenanceAgent
+from backend.schemas.multimodal import StructuredMaintenanceResponse
+from backend.vision.photo_rag import analyze_photo_and_answer
+from backend.vision.vlm_analyzer import MAX_IMAGE_BYTES, VLMAnalyzer
 
 
 # ============================================================
@@ -56,6 +59,8 @@ ALLOWED_IMAGE_EXTENSIONS = {
 IMAGE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,200}$")
 
 _agent = None
+_uploaded_agent = None
+_vlm_analyzer = None
 _agent_lock = Lock()
 
 router = APIRouter(
@@ -290,6 +295,96 @@ async def ask_agent(
             result.get("sources", [])
         ),
     )
+
+
+def get_vlm_analyzer() -> VLMAnalyzer:
+
+    global _vlm_analyzer
+
+    if _vlm_analyzer is None:
+        _vlm_analyzer = VLMAnalyzer()
+
+    return _vlm_analyzer
+
+
+def process_photo_analysis(
+    image_bytes: bytes,
+    question: str | None = None,
+    document_id: str | None = None,
+) -> StructuredMaintenanceResponse:
+
+    global _uploaded_agent
+
+    # Serialize GPU-heavy VLM + LLM inference.
+    with _agent_lock:
+        analyzer = get_vlm_analyzer()
+
+        if document_id:
+            from backend.agents.uploaded_document_agent import (
+                UploadedDocumentAgent,
+                load_uploaded_metadata,
+            )
+
+            load_uploaded_metadata(document_id)
+            if _uploaded_agent is None:
+                _uploaded_agent = UploadedDocumentAgent()
+
+            def _rag_fn(query: str) -> dict[str, Any]:
+                return _uploaded_agent.ask(query, document_id)
+        else:
+            def _rag_fn(query: str) -> dict[str, Any]:
+                return get_agent().ask(query)
+
+        return analyze_photo_and_answer(
+            image_bytes,
+            user_question=question,
+            analyzer=analyzer,
+            rag_fn=_rag_fn,
+        )
+
+
+@router.post(
+    "/analyze-image",
+    response_model=StructuredMaintenanceResponse,
+    summary="Analyze an equipment photograph with VLM + multimodal RAG",
+)
+async def analyze_equipment_photo(
+    file: UploadFile = File(...),
+    question: str = Form(default=""),
+    document_id: str | None = Form(default=None),
+):
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=422, detail="Uploaded image file is empty.")
+    if len(image_bytes) > MAX_IMAGE_BYTES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Image exceeds maximum allowed size of {MAX_IMAGE_BYTES // (1024 * 1024)} MB.",
+        )
+
+    cleaned_doc_id = (document_id or "").strip() or None
+    cleaned_question = question.strip() or None
+
+    try:
+        return await run_in_threadpool(
+            process_photo_analysis,
+            image_bytes,
+            cleaned_question,
+            cleaned_doc_id,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Equipment photo analysis failed.")
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Equipment photo analysis unavailable. "
+                "Check Ollama (qwen2.5vl) and PostgreSQL."
+            ),
+        ) from exc
 
 
 # ============================================================

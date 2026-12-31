@@ -552,6 +552,22 @@ def ask_agent(question, mode, document_id):
     return api_json("POST", "/agent/ask", json={"question": question}, timeout=ASK_TIMEOUT)
 
 
+def analyze_equipment_photo(photo_file, question, mode, document_id):
+    data = {"question": (question or "").strip()}
+    if mode == "Uploaded PDF":
+        if not document_id or not DOCUMENT_ID_RE.fullmatch(document_id):
+            raise RuntimeError("Select an indexed uploaded PDF before analyzing a photo.")
+        data["document_id"] = document_id
+    mime_type = photo_file.type or "image/jpeg"
+    return api_json(
+        "POST",
+        "/agent/analyze-image",
+        timeout=ASK_TIMEOUT,
+        files={"file": (photo_file.name, photo_file.getvalue(), mime_type)},
+        data=data,
+    )
+
+
 @st.cache_data(ttl=600, show_spinner=False)
 def get_image(image_id):
     if not IMAGE_ID_RE.fullmatch(image_id):
@@ -570,13 +586,13 @@ def get_image(image_id):
 
 def response_status(result):
     status = result.get("status")
-    if status in {"success", "unsupported_question", "insufficient_evidence",
-                  "validation_failed", "citation_validation_failed"}:
+    if status in {"success", "needs_clarification", "unsupported_question",
+                  "insufficient_evidence", "validation_failed", "citation_validation_failed"}:
         return status
     if result.get("citation_validated"):
         return "success"
     answer = str(result.get("answer", "")).casefold()
-    if not result.get("sources") and "is not the manufacturer specified in your question" in answer:
+    if not (result.get("sources") or result.get("citations")) and "is not the manufacturer specified in your question" in answer:
         return "unsupported_question"
     return "validation_failed"
 
@@ -626,17 +642,60 @@ def show_sources(sources):
                 st.caption(f"Retrieval similarity: {float(source['score']):.4f}")
 
 
+def show_vision_analysis(vision):
+    if not vision:
+        return
+    with st.expander("Visual inspection (VLM)", expanded=False):
+        c1, c2, c3 = st.columns(3)
+        c1.caption(f"**Equipment:** {vision.get('equipment_type') or 'Unclear'}")
+        c2.caption(f"**Manufacturer:** {vision.get('manufacturer') or 'Not readable'}")
+        c3.caption(f"**Confidence:** {vision.get('confidence', 'low')}")
+        if vision.get("model_or_tag"):
+            st.caption(f"**Model / Tag:** {vision['model_or_tag']}")
+        if vision.get("summary"):
+            st.write(vision["summary"])
+        if vision.get("visible_anomalies"):
+            st.markdown("**Observed signs:** " + ", ".join(vision["visible_anomalies"]))
+        if vision.get("readable_text"):
+            st.caption("Readable labels (untrusted): " + " | ".join(vision["readable_text"]))
+
+
 def show_result(result):
     status = response_status(result)
     answer = str(result.get("answer") or "No answer returned.")
     st.markdown(answer)
+    show_vision_analysis(result.get("vision_analysis"))
+
+    uncertainties = result.get("uncertainties") or []
+    if uncertainties:
+        with st.expander(f"Uncertainties & verification notes · {len(uncertainties)}", expanded=(status == "needs_clarification")):
+            for item in uncertainties:
+                st.write(f"- {item}")
+
+    clarifications = result.get("clarification_questions") or []
+    if status == "needs_clarification":
+        st.warning("Clarification requested before citing a specific maintenance procedure.")
+        for q in clarifications:
+            st.markdown(f"- {q}")
+        return
+    if clarifications:
+        with st.expander("Follow-up questions to narrow the diagnosis", expanded=False):
+            for q in clarifications:
+                st.write(f"- {q}")
+
     if status == "unsupported_question":
         st.info("This request falls outside the selected manual. Switch documents or ask about the active PDF.")
         return
     if status == "insufficient_evidence":
         st.info("The selected manual does not provide enough evidence for a supported answer.")
         return
-    mode_labels = {"text": "Text search", "image": "Visual search", "both": "Multimodal search"}
+    mode_labels = {
+        "text": "Text search",
+        "image": "Visual search",
+        "both": "Multimodal search",
+        "multimodal_photo": "Photo + Multimodal RAG",
+        "vision_only": "VLM inspection",
+    }
     route = result.get("route")
     col1, col2 = st.columns([1, 2])
     with col1:
@@ -651,7 +710,7 @@ def show_result(result):
         with st.expander("Validation details"):
             for error in errors:
                 st.write(error)
-    sources = result.get("sources") or []
+    sources = result.get("sources") or result.get("citations") or []
     if status == "success" and result.get("citation_validated"):
         show_gallery(sources)
     show_sources(sources)
@@ -810,9 +869,51 @@ if not history and can_ask:
 for message in history:
     with st.chat_message(message["role"], avatar="🧑‍🔧" if message["role"] == "user" else "⚙️"):
         if message["role"] == "user":
+            if message.get("image_bytes"):
+                st.image(message["image_bytes"], width=320, caption=message.get("image_name") or "Uploaded photo")
             st.markdown(message["content"])
         else:
             show_result(message["result"])
+
+with st.expander("📷 Analyze an equipment photograph (V2 multimodal)", expanded=False):
+    photo_file = st.file_uploader(
+        "Upload a photo of an equipment, nameplate, or fault",
+        type=["png", "jpg", "jpeg", "webp"],
+        key=f"equipment_photo_{history_key}",
+        help="PNG, JPG, or WEBP up to 10 MB. Analyzed locally by Qwen2.5-VL before RAG retrieval.",
+    )
+    photo_question = st.text_input(
+        "Optional question about this photo",
+        placeholder="e.g., What causes this leak around the shaft seal?",
+        key=f"equipment_photo_question_{history_key}",
+        disabled=not can_ask,
+    )
+    if st.button(
+        "Analyze photo with VLM + RAG",
+        type="primary",
+        disabled=(photo_file is None or not can_ask),
+        key=f"analyze_photo_btn_{history_key}",
+    ):
+        photo_bytes = photo_file.getvalue()
+        user_label = photo_question.strip() or f"Analyze uploaded photo: {photo_file.name}"
+        history.append({
+            "role": "user",
+            "content": user_label,
+            "image_bytes": photo_bytes,
+            "image_name": photo_file.name,
+        })
+        with st.chat_message("user", avatar="🧑‍🔧"):
+            st.image(photo_bytes, width=320, caption=photo_file.name)
+            st.markdown(user_label)
+        with st.chat_message("assistant", avatar="⚙️"):
+            try:
+                with st.spinner("Inspecting photograph with VLM and retrieving manual evidence..."):
+                    result = analyze_equipment_photo(photo_file, photo_question, mode, selected_id)
+                show_result(result)
+                history.append({"role": "assistant", "result": result})
+            except RuntimeError as exc:
+                st.error(str(exc))
+                st.caption("Ensure FastAPI, PostgreSQL, and Ollama (qwen2.5vl) are running.")
 
 prompt = st.chat_input("Ask about a fault, procedure, component or diagram...", disabled=not can_ask)
 question = prompt or st.session_state.pop("pending_question", None)
