@@ -1,4 +1,4 @@
-# MAINTiDOC
+-# MAINTiDOC
 
 **Multimodal, document-grounded maintenance assistant (academic prototype)**
 
@@ -176,27 +176,33 @@ L’assistant affiche l’historique de maintenance et les tickets ouverts depui
 **Commande :** `/start`  
 Le compte Telegram est associé côté serveur (`X-Telegram-User-Id`) à l’identité applicative `tech_alice` (`role: technician`) et liste les 8 commandes opérationnelles (`/ask`, `/analyze`, `/history`, `/tickets`, `/create_ticket`, `/approve`, `/cancel`). Les comptes non mappés sont bloqués en `HTTP 403`.
 
-<p align="center">
-  <img src="docs/screenshots/10_telegram_start_and_identity.jpg" alt="Bot Telegram — Initialisation de session et commandes" width="320" />
-</p>
+![Bot Telegram — Initialisation de session et commandes](docs/screenshots/10_telegram_start_and_identity.jpg)
 
 ### 11. Bot Telegram — Analyse multimodale d’une photographie (`/analyze`)
 
 **Commande :** `/analyze What should I inspect on this equipment?` (avec schéma de pompe)  
 Le bot transmet l’image à `POST /agent/analyze-image` (`qwen2.5vl:3b` + RAG multimodal) et renvoie une liste de vérifications sourcées avec les pages exactes du manuel (`grundfos_cr_manual.pdf`, pages 21 et 23).
 
-<p align="center">
-  <img src="docs/screenshots/11_telegram_photo_analyze.jpg" alt="Bot Telegram — Analyse photo VLM et réponse sourcée" width="320" />
-</p>
+![Bot Telegram — Analyse photo VLM et réponse sourcée](docs/screenshots/11_telegram_photo_analyze.jpg)
 
 ### 12. Bot Telegram — Approbation humaine de ticket (`/approve`) et RAG (`/ask`)
 
 **Commandes :** `/create_ticket` → `/approve` → `/ask What causes excessive vibration in an ABB electric motor?`  
 Le brouillon est gelé avec son empreinte SHA-256, puis validé explicitement par `/approve` pour créer `TKT-2026-0005`. La commande `/ask` retourne ensuite un diagnostic sourcé depuis `abb_low_voltage_motors`.
 
-<p align="center">
-  <img src="docs/screenshots/12_telegram_ticket_approval_and_ask.jpg" alt="Bot Telegram — Approbation ticket TKT-2026-0005 et question RAG" width="320" />
-</p>
+![Bot Telegram — Approbation ticket TKT-2026-0005 et question RAG](docs/screenshots/12_telegram_ticket_approval_and_ask.jpg)
+
+### 13. Résultats du fine-tuning du reranker multilingue (L2.5 — `nDCG@5` & `MRR@10`)
+
+Comparaison sur **122 requêtes hors-échantillon** (61 EN + 61 FR) issues de **4 manuels jamais vus à l’entraînement** (zéro fuite documentaire) :
+
+![Benchmark comparatif du reranker multilingue MAINTiDOC (nDCG@5 et MRR@10)](docs/screenshots/13_reranker_benchmark_chart.png)
+
+### 14. Évaluation automatisée et sécurité — 150 scénarios (L4.5)
+
+Résultats observés sur la suite de **150 scénarios** couvrant citations documentaires, VLM/clarification, MCP/LangGraph HITL, sécurité (injections, RBAC, falsification de jetons) et Bot Telegram :
+
+![Évaluation 150 scénarios et sécurité MAINTiDOC V4](docs/screenshots/14_v4_150_scenarios_chart.png)
 
 ### 🎥 Vidéo de démonstration complète (V1 → V4)
 
